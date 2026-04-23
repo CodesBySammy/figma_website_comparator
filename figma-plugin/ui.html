@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+      padding: 20px; 
+      text-align: center; 
+      margin: 0;
+      background-color: #f5f5f5;
+    }
+    h3 { margin-top: 0; color: #333; }
+    p { font-size: 12px; color: #666; }
+    button { 
+      padding: 10px 16px; 
+      background: #18A0FB; 
+      color: white; 
+      border: none; 
+      border-radius: 6px; 
+      cursor: pointer; 
+      font-weight: bold;
+      width: 100%;
+      margin-bottom: 10px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #0D8DEB; }
+    #status { 
+      margin-top: 15px; 
+      font-size: 13px; 
+      font-weight: 500;
+      padding: 8px;
+      border-radius: 4px;
+    }
+    .success { background: #E5F4EC; color: #1B7A43; }
+    .error { background: #FDECEC; color: #C92A2A; }
+    .loading { background: #E5F0FF; color: #0D47A1; }
+  </style>
+</head>
+<body>
+  <h3>Local Extractor</h3>
+  <p>Select a frame in Figma and click extract.</p>
+  
+  <button id="extractBtn">Extract & Send to Backend</button>
+  <div id="status">Ready</div>
+
+  <script>
+    const statusDiv = document.getElementById('status');
+
+    function setStatus(text, type) {
+      statusDiv.innerText = text;
+      statusDiv.className = type;
+    }
+
+    document.getElementById('extractBtn').onclick = () => {
+      setStatus("Extracting tree...", "loading");
+      // Tell code.js to start extracting
+      parent.postMessage({ pluginMessage: { type: 'extract' } }, '*');
+    };
+
+    // Listen for messages back from code.js
+    window.onmessage = async (event) => {
+      const msg = event.data.pluginMessage;
+      
+      if (msg.type === 'error') {
+        setStatus("❌ " + msg.message, "error");
+        return;
+      }
+
+      if (msg.type === 'export-data') {
+        setStatus("Sending to localhost...", "loading");
+        
+        try {
+          // CHANGE THIS TO MATCH YOUR BACKEND ENDPOINT
+          const BACKEND_URL = 'http://localhost:5000/api/figma-webhook'; 
+          
+          const response = await fetch(BACKEND_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              source: 'figma-plugin',
+              nodeData: msg.data
+            })
+          });
+          
+          if (response.ok) {
+            setStatus("✅ Sent Successfully!", "success");
+          } else {
+            setStatus("❌ Server Error: " + response.status, "error");
+          }
+        } catch (err) {
+          setStatus("❌ Network Error! Is your backend running on localhost:5000?", "error");
+          console.error(err);
+        }
+      }
+    };
+  </script>
+</body>
+</html>
